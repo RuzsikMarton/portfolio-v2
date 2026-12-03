@@ -1,7 +1,7 @@
 'use client';
 
 import TagInput from '@/components/admin/tag-input';
-import { useActionState, useState, useTransition } from 'react';
+import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
 import { deleteProject, FormState, updateProject } from '../actions';
 import TranslationsTabs from '@/components/admin/translations-tabs';
 import { IconCheck } from '@tabler/icons-react';
@@ -10,6 +10,7 @@ import HighlightEditor from '@/components/admin/highlight-editor';
 import { Locale } from '@/prisma/generated/prisma/enums';
 import { roles, statuses } from '@/lib/const';
 import { Translation } from '@/lib/types';
+import { cn } from '@/lib/utils';
 
 interface Props {
   id: number;
@@ -19,7 +20,7 @@ interface Props {
   stack: string[];
   githubUrl: string;
   liveUrl: string;
-  pdf: string;
+  pdf: string | null;
   status: string;
   launchedAt: string;
   period: string;
@@ -35,6 +36,20 @@ const ProjectDetailsForm = ({ project }: { project: Props }) => {
   const [stack, setStack] = useState<string[]>(project.stack);
   const [activeLocale, setActiveLocale] = useState<Locale>('en');
   const [translations, setTranslations] = useState<Translation[]>(project.projectTranslation);
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const [removePdf, setRemovePdf] = useState(false);
+  const pdfInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!state.ok) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPdfFile(null);
+    setRemovePdf(false);
+
+    if (pdfInputRef.current) {
+      pdfInputRef.current.value = '';
+    }
+  }, [state.timestamp, state.ok]);
 
   const updateTranslation = (
     locale: Locale,
@@ -191,6 +206,57 @@ const ProjectDetailsForm = ({ project }: { project: Props }) => {
           />
         </div>
       </div>
+
+      {/* PDF upload */}
+      <div className="space-y-3">
+        <label htmlFor="pdf" className="field-label">
+          PDF
+        </label>
+
+        {project.pdf && !removePdf && (
+          <div className="flex items-center justify-between field-input">
+            <a href={project.pdf} target="_blank" rel="noopener noreferrer">
+              View existing PDF
+            </a>
+
+            <button type="button" onClick={() => setRemovePdf(true)} className="text-danger">
+              X
+            </button>
+          </div>
+        )}
+
+        {pdfFile && (
+          <div className="flex items-center justify-between field-input">
+            <span>{pdfFile.name}</span>
+
+            <button
+              type="button"
+              onClick={() => {
+                setPdfFile(null);
+                if (pdfInputRef.current) {
+                  pdfInputRef.current.value = '';
+                }
+              }}
+              className="text-danger"
+            >
+              X
+            </button>
+          </div>
+        )}
+
+        <input
+          ref={pdfInputRef}
+          id="pdf"
+          name="pdf"
+          type="file"
+          accept="application/pdf"
+          className={cn('field-input', pdfFile && 'hidden')}
+          onChange={(e) => setPdfFile(e.target.files?.[0] ?? null)}
+        />
+
+        <input type="hidden" name="removePdf" value={String(removePdf)} />
+      </div>
+      {/* Stack input */}
       <div className="col-span-2">
         <label htmlFor="stack" className="field-label">
           Stack

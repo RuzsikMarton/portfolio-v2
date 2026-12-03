@@ -26,7 +26,7 @@ const AdminProjectPage = async ({ params }: PageProps<'/admin/projects/[id]'>) =
           stack: project.stack,
           githubUrl: project.githubUrl ? project.githubUrl : '',
           liveUrl: project.liveUrl ? project.liveUrl : '',
-          pdf: project.pdf ? project.pdf : '',
+          pdf: project.pdf,
           status: project.status ? project.status : '',
           launchedAt: project.launchedAt ? project.launchedAt : '',
           period: project.period ? project.period : '',

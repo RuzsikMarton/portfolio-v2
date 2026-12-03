@@ -9,13 +9,14 @@ import { redirect } from 'next/navigation';
 import z from 'zod';
 import { del, put } from '@vercel/blob';
 import { processImage } from '@/lib/image';
+import { MAX_PDF_SIZE } from '@/lib/const';
 
 function invalidate(slug?: string) {
   updateTag('projects');
   if (slug) updateTag(`project:${slug}`);
 }
 
-export type FormState = { error?: string; ok?: boolean };
+export type FormState = { error?: string; ok?: boolean; timestamp?: number };
 
 export async function createProject(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin();
@@ -94,6 +95,9 @@ const translationSchema = z.array(
   })
 );
 
+const isPdfFile = (file: File) =>
+  file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+
 const detailsSchema = z.object({
   title: z.string().trim().min(1).max(50),
   slug: z.string().trim().min(1).max(20),
@@ -106,6 +110,12 @@ const detailsSchema = z.object({
   liveUrl: z.string().trim().max(100),
   stack: z.array(z.string().trim().max(50)),
   projectTranslation: translationSchema.length(3),
+  pdf: z
+    .instanceof(File)
+    .refine(isPdfFile, 'Must be a PDF')
+    .refine((file) => file.size > 0, 'PDF cannot be empty')
+    .refine((file) => file.size <= MAX_PDF_SIZE, 'PDF too large')
+    .nullable(),
 });
 
 const emptyToNull = (value: string) => value.trim() || null;
@@ -117,6 +127,11 @@ export const updateProject = async (
 ): Promise<FormState> => {
   await requireAdmin();
   const translations = JSON.parse(formData.get('projectTranslation') as string);
+
+  const rawPdf = formData.get('pdf');
+  const pdf = rawPdf instanceof File && rawPdf.size > 0 ? rawPdf : null;
+  const removePdf = formData.get('removePdf') === 'true';
+
   const parsed = detailsSchema.safeParse({
     title: formData.get('title'),
     slug: formData.get('slug'),
@@ -128,6 +143,7 @@ export const updateProject = async (
     githubUrl: formData.get('githubUrl') ?? '',
     liveUrl: formData.get('liveUrl') ?? '',
     stack: JSON.parse(formData.get('stack') as string),
+    pdf: pdf,
     projectTranslation: translations,
   });
   if (!parsed.success) {
@@ -171,6 +187,18 @@ export const updateProject = async (
   }
   const current = await db.project.findUniqueOrThrow({ where: { id } });
 
+  let pdfUpdate: { pdf: string | null } | undefined;
+  if (parsed.data.pdf) {
+    const blob = await put(`projects/${id}/${data.title}`, parsed.data.pdf, {
+      access: 'public',
+      addRandomSuffix: true,
+      contentType: 'application/pdf',
+    });
+    pdfUpdate = { pdf: blob.url };
+  } else if (removePdf) {
+    pdfUpdate = { pdf: null };
+  }
+
   await db.project.update({
     where: { id },
     data: {
@@ -184,6 +212,7 @@ export const updateProject = async (
       githubUrl: data.githubUrl,
       liveUrl: data.liveUrl,
       stack: data.stack,
+      ...pdfUpdate,
 
       projectTranslations: {
         update: data.projectTranslation.map((t) => ({
@@ -211,9 +240,12 @@ export const updateProject = async (
       },
     },
   });
+  if (current.pdf && pdfUpdate) {
+    await del(current.pdf);
+  }
   invalidate(current.slug);
   if (current.slug !== data.slug) invalidate(data.slug);
-  return { ok: true };
+  return { ok: true, timestamp: Date.now() };
 };
 
 export const deleteProject = async (id: number) => {

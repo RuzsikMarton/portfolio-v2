@@ -22,3 +22,5 @@ export const urlKey = {
   en: 'cvEnUrl',
   hu: 'cvHuUrl',
 } as const;
+
+export const MAX_PDF_SIZE = 3 * 1024 * 1024; // 3MB
