@@ -45,6 +45,7 @@ export async function createProject(_prev: FormState, formData: FormData): Promi
       },
     },
   });
+  invalidate('projects');
   redirect(`/admin/projects/${project.id}`);
 }
 
