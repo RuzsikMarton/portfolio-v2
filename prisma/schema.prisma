@@ -32,6 +32,14 @@ model Session {
   @@index([userId])
 }
 
+model RateLimit {
+  key          String   @id
+  tokens       Int
+  lastRefillAt DateTime @default(now())
+
+  @@map("rate_limit")
+}
+
 // Page content
 
 enum Locale {
