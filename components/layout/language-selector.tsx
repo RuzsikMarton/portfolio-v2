@@ -24,10 +24,13 @@ const LanguageSelector = ({ onSelect }: { onSelect?: () => void }) => {
 
   useEffect(() => {
     const container = containerRef.current;
-    let animation: ReturnType<typeof animate> | null = null;
     if (!container) return;
+
+    let animation: ReturnType<typeof animate> | null = null;
+    const isMobile = window.matchMedia('(max-width: 767px)').matches;
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!prefersReducedMotion) {
+
+    if (!isMobile && !prefersReducedMotion) {
       animation = animate(container, {
         opacity: [0, 1],
         translateY: [-50, 0],
