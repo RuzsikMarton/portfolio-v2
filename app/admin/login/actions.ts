@@ -5,6 +5,8 @@ import { hash, verify } from '@node-rs/argon2';
 import { db } from '@/lib/prisma';
 import { createSession, deleteSession } from '@/lib/session';
 import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
+import { clientIp, rateLimit } from '@/lib/rate-limit';
 
 export type LoginState = { error?: string };
 
@@ -24,6 +26,10 @@ export const login = async (_prev: LoginState, formData: FormData): Promise<Logi
   if (!parse.success) {
     return { error: 'Invalid username or password' };
   }
+
+  const ip = clientIp(await headers());
+  const key = `login:${ip}`;
+  if (!(await rateLimit(key, 3, 0.1))) return { error: 'Too many attempts' };
 
   const user = await db.admin.findUnique({ where: { username: parse.data.username } });
   const ok = await verify(user?.passwordHash ?? (await getDummyHash()), parse.data.password).catch(

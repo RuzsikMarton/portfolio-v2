@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" translate="no" className="" suppressHydrationWarning>
+    <html lang="en" translate="no" data-scroll-behavior="smooth" suppressHydrationWarning>
       <body
         className="bg-bg text-primary antialiased"
         style={{ fontFamily: jetBrainsMono.style.fontFamily }}
